@@ -36,47 +36,102 @@ jobs:
     - name: Install dependencies
       run: pip install pyinstaller
     
-    - name: Display project structure
+    - name: Display project structure (Windows)
+      if: matrix.os == 'windows-latest'
+      shell: cmd
+      run: |
+        echo 📁 Estructura del proyecto:
+        dir /s /b *.py *.json | findstr /v "\.git" || echo No se encontraron archivos
+        echo.
+        echo 📂 Contenido de ejemplos/:
+        if exist ejemplos (
+          dir ejemplos
+        ) else (
+          echo No existe carpeta ejemplos
+        )
+        echo.
+        echo 📂 Contenido de src/:
+        dir src
+    
+    - name: Display project structure (Unix)
+      if: matrix.os != 'windows-latest'
       run: |
         echo "📁 Estructura del proyecto:"
-        find . -name "*.py" -o -name "*.json" | head -20
+        find . -name "*.py" -o -name "*.json" 2>/dev/null | grep -v ".git" | head -20 || echo "No se encontraron archivos"
         echo ""
         echo "📂 Contenido de ejemplos/:"
-        ls -la ejemplos/ || echo "No existe carpeta ejemplos"
+        if [ -d "ejemplos" ]; then
+          ls -la ejemplos/
+        else
+          echo "No existe carpeta ejemplos"
+        fi
         echo ""
         echo "📂 Contenido de src/:"
         ls -la src/
     
-    - name: Build executable
+    - name: Build executable (Windows)
+      if: matrix.os == 'windows-latest'
+      shell: cmd
+      run: |
+        echo 🔨 Construyendo ejecutable para Windows...
+        pyinstaller --onefile --console --name=SimuladorMemoria --clean --distpath=. src/simulador_memoria.py
+        
+        echo ✅ Verificando ejecutable...
+        if exist SimuladorMemoria.exe (
+          echo ✅ Ejecutable creado: SimuladorMemoria.exe
+          dir SimuladorMemoria.exe
+        ) else (
+          echo ❌ Error: No se creó SimuladorMemoria.exe
+          exit /b 1
+        )
+    
+    - name: Build executable (Unix)
+      if: matrix.os != 'windows-latest'
       run: |
         echo "🔨 Construyendo ejecutable para ${{ matrix.name }}..."
-        if [ "${{ matrix.os }}" == "windows-latest" ]; then
-          pyinstaller --onefile --console --name=SimuladorMemoria --clean --distpath=. src/simulador_memoria.py
-        else
-          pyinstaller --onefile --console --name=SimuladorMemoria --clean --distpath=. src/simulador_memoria.py
-          chmod +x SimuladorMemoria
-        fi
+        pyinstaller --onefile --console --name=SimuladorMemoria --clean --distpath=. src/simulador_memoria.py
+        chmod +x SimuladorMemoria
         
-        # Verificar que se creó el ejecutable
-        if [ "${{ matrix.os }}" == "windows-latest" ]; then
-          if [ -f "SimuladorMemoria.exe" ]; then
-            echo "✅ Ejecutable creado: SimuladorMemoria.exe"
-            ls -la SimuladorMemoria.exe
-          else
-            echo "❌ Error: No se creó SimuladorMemoria.exe"
-            exit 1
-          fi
+        echo "✅ Verificando ejecutable..."
+        if [ -f "SimuladorMemoria" ]; then
+          echo "✅ Ejecutable creado: SimuladorMemoria"
+          ls -la SimuladorMemoria
         else
-          if [ -f "SimuladorMemoria" ]; then
-            echo "✅ Ejecutable creado: SimuladorMemoria"
-            ls -la SimuladorMemoria
-          else
-            echo "❌ Error: No se creó SimuladorMemoria"
-            exit 1
-          fi
+          echo "❌ Error: No se creó SimuladorMemoria"
+          exit 1
         fi
     
-    - name: Create README
+    - name: Create README (Windows)
+      if: matrix.os == 'windows-latest'
+      shell: cmd
+      run: |
+        echo SIMULADOR DE GESTIÓN DE MEMORIA > LEEME.txt
+        echo ===================================== >> LEEME.txt
+        echo. >> LEEME.txt
+        echo ¡No requiere instalación! Solo ejecuta el archivo correspondiente a tu sistema. >> LEEME.txt
+        echo. >> LEEME.txt
+        echo ARCHIVOS INCLUIDOS: >> LEEME.txt
+        echo ------------------- >> LEEME.txt
+        echo - SimuladorMemoria.exe (ejecutable principal) >> LEEME.txt
+        echo - Carpeta 'ejemplos/' con archivos de prueba >> LEEME.txt
+        echo. >> LEEME.txt
+        echo INSTRUCCIONES: >> LEEME.txt
+        echo ------------- >> LEEME.txt
+        echo WINDOWS: >> LEEME.txt
+        echo   1. Doble clic en "SimuladorMemoria.exe" >> LEEME.txt
+        echo   2. O usar desde línea de comandos >> LEEME.txt
+        echo. >> LEEME.txt
+        echo USO: >> LEEME.txt
+        echo ---- >> LEEME.txt
+        echo 1. El programa pedirá un archivo JSON de procesos >> LEEME.txt
+        echo 2. Usa los ejemplos de la carpeta 'ejemplos/' >> LEEME.txt
+        echo 3. Se generará un log con los resultados >> LEEME.txt
+        echo. >> LEEME.txt
+        echo ¡Disfruta del simulador! >> LEEME.txt
+        echo ✅ Archivo LEEME.txt creado
+    
+    - name: Create README (Unix)
+      if: matrix.os != 'windows-latest'
       run: |
         cat > LEEME.txt << 'EOF'
         SIMULADOR DE GESTIÓN DE MEMORIA
@@ -86,15 +141,11 @@ jobs:
 
         ARCHIVOS INCLUIDOS:
         -------------------
-        - SimuladorMemoria.exe (Windows) o SimuladorMemoria (Linux/Mac)
+        - SimuladorMemoria (ejecutable principal)
         - Carpeta 'ejemplos/' con archivos de prueba
 
         INSTRUCCIONES:
         -------------
-        WINDOWS:
-          1. Doble clic en "SimuladorMemoria.exe"
-          2. O doble clic en "Ejecutar.bat" (si está incluido)
-
         LINUX/MAC:
           1. Abrir terminal en esta carpeta
           2. Ejecutar: ./SimuladorMemoria
@@ -102,40 +153,39 @@ jobs:
 
         USO:
         ----
-        1. El programa te pedirá un archivo JSON de procesos
-        2. Puedes usar los ejemplos de la carpeta 'ejemplos/'
-        3. Se generará un archivo de log con los resultados
+        1. El programa pedirá un archivo JSON de procesos
+        2. Usa los ejemplos de la carpeta 'ejemplos/'
+        3. Se generará un log con los resultados
 
-        EJEMPLO DE ARCHIVO JSON:
-        -----------------------
-        [
-          {
-            "nombre": "P1",
-            "tiempo_arribo": 0,
-            "duracion": 10,
-            "memoria_requerida": 100
-          }
-        ]
-
-        Estrategias disponibles: first-fit, best-fit, worst-fit, next-fit
-
-        Desarrollado con Python - ¡Disfruta del simulador!
+        ¡Disfruta del simulador!
         EOF
         echo "✅ Archivo LEEME.txt creado"
     
-    - name: Create package
+    - name: Create package (Windows)
+      if: matrix.os == 'windows-latest'
+      shell: cmd
       run: |
-        echo "📦 Creando paquete ZIP..."
-        if [ "${{ matrix.os }}" == "windows-latest" ]; then
-          # Para Windows
-          7z a -tzip "SimuladorMemoria_Windows.zip" SimuladorMemoria.exe LEEME.txt ejemplos/
-          echo "✅ Paquete Windows creado"
-          ls -la *.zip
-        else
-          # Para Linux/Mac
+        echo 📦 Creando paquete ZIP para Windows...
+        if exist SimuladorMemoria.exe (
+          7z a -tzip "SimuladorMemoria_Windows.zip" SimuladorMemoria.exe LEEME.txt ejemplos\
+          echo ✅ Paquete Windows creado
+          dir *.zip
+        ) else (
+          echo ❌ Error: No se encuentra SimuladorMemoria.exe
+          exit /b 1
+        )
+    
+    - name: Create package (Unix)
+      if: matrix.os != 'windows-latest'
+      run: |
+        echo "📦 Creando paquete ZIP para ${{ matrix.name }}..."
+        if [ -f "SimuladorMemoria" ]; then
           zip -r "SimuladorMemoria_${{ matrix.name }}.zip" SimuladorMemoria LEEME.txt ejemplos/
           echo "✅ Paquete ${{ matrix.name }} creado"
           ls -la *.zip
+        else
+          echo "❌ Error: No se encuentra SimuladorMemoria"
+          exit 1
         fi
     
     - name: Upload artifact
